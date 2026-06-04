@@ -1,0 +1,74 @@
+Question: '{{ question }}'
+{{ '' }}
+{#- Current step number -#}
+{%- if step is not none %}
+Current step: {{ step }}
+{% endif %}
+{#- Target pixel coordinates information -#}
+{%- if target_pixel_coords %}
+Target object location in image: The target object's centroid is located at pixel coordinates (x={{ target_pixel_coords[0] }}, y={{ target_pixel_coords[1] }}) in the current view. Note that the object may be partially or fully occluded by other objects.
+{%- endif %}
+
+{#- Current state information -#}
+{%- if include_translation_info or include_rotation_info or (action_setting == 'restrict_collision' and last_action) %}
+Your current state:
+{% if include_translation_info %}
+- Position (X, Y, Z): ({{ "%.2f"|format(pos[0]) }}, {{ "%.2f"|format(pos[1]) }}, {{ "%.2f"|format(pos[2]) }})
+{% endif %}
+{% if include_rotation_info %}
+- Rotation (Roll, Pitch, Yaw): ({{ "%.1f"|format(rot[0]) }}, {{ "%.1f"|format(rot[1]) }}, {{ "%.1f"|format(rot[2]) }})
+{% endif %}
+{% if action_setting == 'restrict_collision' and last_action %}
+- Last action: {{ last_action }}
+{% if collision_occurred %}
+- Last action result: Collision occurred. You remained at the same position.
+{% endif %}
+{% endif %}
+{%- endif %}
+{#- History information -#}
+{%- if history and (num_past_reasoning > 0 or num_past_actions > 0) -%}
+    {%- set num_steps_to_include = [num_past_reasoning, num_past_actions] | max -%}
+    {%- set num_steps_to_include = [num_steps_to_include, history | length] | min -%}
+    {%- if num_steps_to_include > 0 -%}
+        {%- set recent_history = history[-num_steps_to_include:] -%}
+        {%- if num_past_reasoning > 0 and num_past_actions > 0 %}
+
+Previous actions and reasoning (showing {{ recent_history | length }} most recent steps):
+            {%- for h in recent_history -%}
+                {%- set step_num = (history | length) - (recent_history | length) + loop.index0 -%}
+                {%- set num_reasoning_steps = [num_past_reasoning, recent_history | length] | min -%}
+                {%- set num_action_steps = [num_past_actions, recent_history | length] | min -%}
+                {%- set show_reasoning = loop.index0 >= ((recent_history | length) - num_reasoning_steps) -%}
+                {%- set show_action = loop.index0 >= ((recent_history | length) - num_action_steps) -%}
+                {%- if show_reasoning and show_action -%}
+Step {{ step_num }}: {{ h.get('action', 'N/A') }} - {{ h.get('reasoning', 'N/A') }}
+                {%- elif show_action -%}
+Step {{ step_num }}: {{ h.get('action', 'N/A') }}
+                {%- elif show_reasoning -%}
+Step {{ step_num }}: Reasoning - {{ h.get('reasoning', 'N/A') }}
+                {%- endif -%}
+                {{- '\n' if not loop.last else '' -}}
+            {%- endfor -%}
+        {%- elif num_past_reasoning > 0 -%}
+            {%- set num_reasoning_steps = [num_past_reasoning, history | length] | min -%}
+            {%- set recent_reasoning_history = history[-num_reasoning_steps:] %}
+
+Previous reasoning (showing {{ recent_reasoning_history | length }} most recent steps):
+            {%- for h in recent_reasoning_history -%}
+                {%- set step_num = (history | length) - (recent_reasoning_history | length) + loop.index0 -%}
+Step {{ step_num }}: {{ h.get('reasoning', 'N/A') }}...
+                {{- '\n' if not loop.last else '' -}}
+            {%- endfor -%}
+        {%- elif num_past_actions > 0 -%}
+            {%- set num_action_steps = [num_past_actions, history | length] | min -%}
+            {%- set recent_action_history = history[-num_action_steps:] %}
+
+Previous actions (showing {{ recent_action_history | length }} most recent steps):
+            {%- for h in recent_action_history -%}
+                {%- set step_num = (history | length) - (recent_action_history | length) + loop.index0 -%}
+Step {{ step_num }}: {{ h.get('action', 'N/A') }}
+                {{- '\n' if not loop.last else '' -}}
+            {%- endfor -%}
+        {%- endif -%}
+    {%- endif -%}
+{%- endif %}

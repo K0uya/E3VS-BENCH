@@ -1,0 +1,6 @@
+# --- Constants ---
+ACTION_STEP_SIZE = 0.25
+ANGLE_STEP_SIZE = 30  # degrees
+IMAGE_WIDTH = 512
+IMAGE_HEIGHT = 512
+FOV=90

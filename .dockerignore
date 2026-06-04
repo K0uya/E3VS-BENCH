@@ -1,0 +1,26 @@
+# モデル重み（拡張子で指定）
+*.safetensors
+*.bin
+*.pt
+
+# 特定の巨大フォルダ
+models/
+results/
+_data_generation/
+data_generation/
+debug_output/
+tmp/
+figs/
+hf_cache/
+
+# データ・成果物
+*.npz
+*.ply
+*.npy
+
+# 開発環境・履歴
+.git
+venv/
+.venv
+__pycache__
+*.log

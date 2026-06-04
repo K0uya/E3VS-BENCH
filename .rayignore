@@ -1,0 +1,30 @@
+# Exclude large directories from Ray packaging
+results/
+dataset/
+hf_cache/
+gsplat/
+Qwen3-VL/
+youtu-agent/
+spagent/
+
+# Exclude model checkpoints and data
+*.ply
+*.pth
+*.pt
+*.safetensors
+*.bin
+*.ckpt
+
+# Exclude common large directories
+__pycache__/
+*.pyc
+.git/
+.venv/
+venv/
+*.egg-info/
+node_modules/
+
+# Exclude temp and cache
+ray_temp/
+.cache/
+*.log

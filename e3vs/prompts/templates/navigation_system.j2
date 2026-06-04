@@ -1,0 +1,11 @@
+You are an agent controlling a camera in a 3D environment.
+Your goal is to navigate to the best viewpoint to answer the user's question about the scene.
+The world coordinate system has Z as the up-axis.
+{{ observation_description }}
+
+{%- if mention_step0_target_centered %}
+Note: At the initial viewpoint (step 0), the target object is centered in the view. However, it may be partially or fully occluded by other objects.
+{% endif %}
+
+**Movement Actions:**
+{{ action_instruction }}

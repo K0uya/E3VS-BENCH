@@ -1,0 +1,205 @@
+{# --- 1. 基本的な指示 (CoT or Direct) --- #}
+{% if use_cot %}
+Based on the user's question, your state, and the observation(s), think step-by-step and then 
+    {%- if action_chunk > 1 %}
+ predict a sequence of {{ action_chunk }} actions to reach the best viewpoint.
+    {%- else %}
+ choose your next action to reach the best viewpoint.
+    {%- endif %}
+{% else %}
+Based on the user's question, your state, and the observation(s), 
+    {%- if action_chunk > 1 %}
+ predict a sequence of {{ action_chunk }} actions to reach the best viewpoint.
+    {%- else %}
+ choose the next action to reach the best viewpoint.
+    {%- endif %}
+{% endif %}
+{# --- 2. 思考プロセス (CoT の場合のみ表示) --- #}
+{% if use_cot and enabled_steps %}
+{% if combined_thinking %}
+**AVAILABLE THINKING STEPS:**
+You may use the following reasoning steps as needed. Select and use only the steps that are relevant to your current situation:
+{% else %}
+**THINKING PROCESS:**
+{% if enabled_steps | length > 1 -%}
+Structure your reasoning using the following steps. Each step must be enclosed in its corresponding XML tags:
+{% else -%}
+Structure your reasoning as follows, enclosed in the corresponding XML tags:
+{% endif %}
+{% endif %}
+{#
+  Python から渡された 'enabled_steps' リスト (正しい順序) をループ処理する。
+  'loop.index' は 1 から始まる番号付け (enumerate) を行う。
+  'all_steps_details' 辞書から、タグと説明文を取得する。
+#}
+{% for step_name in enabled_steps %}
+    {% set step_info = all_steps_details[step_name] %}
+{% if enabled_steps | length > 1 -%}
+{{ loop.index }}. <{{ step_info.tag }}></{{ step_info.tag }}>
+   {{ step_info.description }}
+{% else -%}
+<{{ step_info.tag }}></{{ step_info.tag }}>
+{{ step_info.description }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{# --- (セクション2 終わり) --- #}
+{# --- 3. 利用可能なアクション --- #}
+{% if possible_actions %}
+**AVAILABLE ACTIONS (for this step):** {{ possible_actions | join(', ') }}
+{% if action_setting in ["easy_centroid", "easy_any_point"] -%}
+You MUST choose your action(s) from the above list. These actions can keep the target object visible in the field of view.
+{%- else -%}
+You MUST choose your action(s) from the above list.
+{%- endif %}
+{%- else %}
+**AVAILABLE ACTIONS:** {{ available_actions | join(', ') }}
+{%- endif %}
+
+- Each 'move' action translates the camera by {{ action_step_size }} meters
+- Each 'turn' or 'look' action rotates it by {{ angle_step_size }} degrees
+{% if action_chunk > 1 %}
+- If you're already at an optimal viewpoint, use 'stop' as the first action
+{% else %}
+- Once at an optimal viewpoint, use the 'stop' action
+{% endif %}
+{{ movement_description }}
+
+{# --- 4. 出力フォーマット --- #}
+**OUTPUT FORMAT:**
+{% if use_cot %}
+    {% if uses_think_tags %}
+You MUST structure your response as follows:
+1. First, enclose ALL your reasoning inside <think></think> tags
+2. Inside the <think> tags, follow the thinking process steps EXACTLY in order
+        {%- if action_chunk > 1 %}
+3. After the closing </think> tag, output ONLY the actions in this format: actions: [action1, action2, ...]
+        {%- else %}
+3. After the closing </think> tag, output ONLY the action in this format: action: move_forward
+        {%- endif %}
+4. Do NOT include any reasoning or explanations outside the <think></think> tags
+    {% else %}
+        {% if combined_thinking %}
+Use the available thinking steps above as needed to reason about your next action. You don't need to use all steps - select only those that are relevant to the current situation.
+You may also use them in any order that makes sense for your reasoning.
+Enclose each thinking step you use in its corresponding XML tags.
+At the very end of your response, on a new line, output exactly one action in this format:
+action: move_forward
+        {% else %}
+Follow the thinking process steps listed above EXACTLY. Address each step in order.
+At the very end of your response, on a new line, output 
+            {%- if action_chunk > 1 %}
+ exactly {{ action_chunk }} actions in this format:
+actions: [action1, action2, action3, ...]
+            {%- else %}
+ exactly one action in this format:
+action: move_forward
+            {%- endif %}
+        {%- endif %}
+    {% endif %}
+{% else %}
+    {# CoT を使わない (Direct Action) 場合のフォーマット #}
+    {% if action_chunk > 1 %}
+Output exactly {{ action_chunk }} actions in this format:
+actions: [action1, action2, action3, ...]
+    {%- else %}
+Output exactly one action in this format:
+action: move_forward
+    {%- endif %}
+{% endif %}
+
+
+{# --- 5. Few-shot --- #}
+{% if use_cot -%}
+Example response:
+{#- --- CoT Example: 思考ステップに基づいて例を構築 --- -#}
+{%- set example_parts = [] -%}
+{%- if combined_thinking -%}
+    {%- set _ = example_parts.append(
+"<spatial_planning>
+I am currently positioned some distance away from the target object. 
+To get an optimal view, I should move closer and adjust my viewing angle downward to see the box's top surface clearly. 
+Moving forward will help me achieve a better viewpoint.
+</spatial_planning>"
+    ) -%}
+{%- set reasoning_text = example_parts | join('\n\n') -%}
+{{ reasoning_text }}
+{%- else -%}
+{%- if "SceneUnderstanding" in thinking_process -%}
+    {%- set _ = example_parts.append(
+"<scene_understanding>
+I observe a red box in the center-left of the scene, partially obscured by a brown wooden table. 
+The lighting comes from above, creating shadows beneath objects. The box appears to be about 2 meters away, 
+slightly below eye level. The table blocks the view of the box's lower portion.
+</scene_understanding>"
+    ) -%}
+{%- endif -%}
+{%- if "TargetIdentification" in thinking_process -%}
+    {%- set _ = example_parts.append(
+"<target_identification>
+The target object is the red box mentioned in the question. It is positioned at approximately 
+(X: 3.5, Y: 2.0, Z: 0.8) relative to my current position, in the center-left portion of the frame.
+</target_identification>"
+    ) -%}
+{%- endif -%}
+{%- if "CommonsenseReasoning" in thinking_process -%}
+    {%- set _ = example_parts.append(
+"<commonsense_reasoning>
+To determine if a box is open or closed, I need to see the surface where the opening would be. 
+Boxes typically open from the top, so viewing from above or at an angle that reveals the top edge is crucial. 
+The current side view is insufficient.
+</commonsense_reasoning>"
+    ) -%}
+{%- endif -%}
+{%- if "SpatialPlanning" in thinking_process -%}
+    {%- set _ = example_parts.append(
+"<spatial_planning>
+I am currently positioned some distance away from the target object. 
+To get an optimal view, I should move closer and adjust my viewing angle downward to see the box's top surface clearly. 
+Moving forward will help me achieve a better viewpoint.
+</spatial_planning>"
+    ) -%}
+{%- endif -%}
+{%- if "PerceptualForecasting" in thinking_process -%}
+    {%- if action_chunk > 1 -%}
+        {%- set _ = example_parts.append(
+"<perceptual_forecasting>
+After the next two 'move_forward' steps, the red box will occupy a larger portion of the center frame, and the texture of its surface will become clearer. 
+As I approach the edge of the table, the occluded lower section of the box will gradually become visible, allowing me to confirm its exact footprint on the floor.
+</perceptual_forecasting>"
+        ) -%}
+    {%- else -%}
+        {%- set _ = example_parts.append(
+"<perceptual_forecasting>
+After the next 'move_forward' step, the red box will occupy a larger portion of the center frame, and the texture of its surface will become clearer. 
+As I approach the edge of the table, the occluded lower section of the box will gradually become visible, allowing me to confirm its exact footprint on the floor.
+</perceptual_forecasting>"
+        ) -%}
+    {%- endif -%}
+{%- endif -%}
+{%- if not example_parts and thinking_process -%}
+    {%- set _ = example_parts.append("I need to navigate to a better viewpoint.") -%}
+{%- endif -%}
+{%- set reasoning_text = example_parts | join('\n\n') -%}
+{%- if uses_think_tags and reasoning_text %}
+<think>
+{{ reasoning_text }}
+</think>
+{%- elif reasoning_text %}
+{{ reasoning_text }}
+{%- endif %}
+{%- endif %}
+
+{%- if action_chunk > 1 %}
+actions: [move_forward, move_forward, turn_right, move_forward, stop]
+{%- else %}
+action: move_forward
+{%- endif %}
+{% else -%}
+Example:
+{%- if action_chunk > 1 %}
+actions: [move_forward, move_forward, turn_right, move_forward, stop]
+{%- else %}
+action: move_forward
+{%- endif %}
+{%- endif %}

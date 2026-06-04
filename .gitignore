@@ -1,0 +1,20 @@
+progress/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+env/
+venv/
+.venv/
+.idea/
+.vscode/
+.DS_Store
+*.log
+
+ray_temp/
+results/
+progress/
+*.html
+
+# secrets — never commit the OpenAI API key file
+openai_api.txt

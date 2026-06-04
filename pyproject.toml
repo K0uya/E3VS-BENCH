@@ -1,0 +1,104 @@
+[project]
+name = "e3vs-bench"
+version = "0.1.0"
+description = "3D visual search with VLM agents over Gaussian-splatting scenes"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+
+# NOTE on the two packages that are NOT listed here:
+#   * flash-attn   (2.5.8)  -- no wheel for torch 2.9 / cu128 / py312, must be
+#                              built from source with --no-build-isolation.
+#   * gsplat       (1.5.3)  -- builds a CUDA extension against the installed torch.
+# Both require torch to already be present at build time, which does not fit a
+# lock-time resolution. They are installed AFTER `uv sync` (see Dockerfile and
+# README). Everything else is locked in uv.lock.
+dependencies = [
+    # --- deep learning core (CUDA 12.8 build, see [tool.uv.sources]) ---
+    "torch==2.9.1",
+    "torchvision==0.24.1",
+    "torchaudio==2.9.1",
+    "torchcodec==0.2.1",
+    "triton==3.5.1",
+    "xformers==0.0.33.post2",
+    "vllm==0.15.1",
+    "flashinfer-python==0.6.1",
+    "accelerate==1.4.0",
+    "bitsandbytes==0.49.1",
+    "transformers==4.57.6",
+    "qwen-vl-utils==0.0.14",
+    "peft==0.19.1",
+    "timm==1.0.24",
+    "open-clip-torch",
+    "datasets==4.5.0",
+    "fsspec[http]<=2025.3.0",
+    # --- 3D / rendering / vision ---
+    "open3d==0.19.0",
+    "plyfile",
+    "pyrender",
+    "viser",
+    "nerfview",
+    "splines",
+    "jaxtyping",
+    "ninja",
+    "opencv-python==4.8.0.74",
+    "pycocotools",
+    "supervision==0.27.0",
+    "decord",
+    "imageio[ffmpeg]",
+    "kaleido",
+    "seaborn",
+    "Pillow",
+    "numpy==1.26.4",
+    "scipy",
+    # --- LLM / API providers ---
+    "openai==2.16.0",
+    "anthropic[vertex]==0.77.1",
+    "google-genai==1.62.0",
+    "huggingface-hub",
+    "dds-cloudapi-sdk",
+    # --- utilities ---
+    "jinja2",
+    "pyyaml",
+    "rich",
+    "markdown2",
+    "jsonlines",
+    "addict",
+    "yapf",
+    "marimo",
+]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["e3vs*"]
+
+# ---------------------------------------------------------------------------
+# uv configuration
+# ---------------------------------------------------------------------------
+[tool.uv]
+# Reproduce the historical forced downgrades (these were re-pinned at the end of
+# the old Dockerfile, overriding whatever transitive deps requested).
+override-dependencies = [
+    "numpy==1.26.4",
+    "opencv-python==4.8.0.74",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
+torchcodec = { index = "pytorch-cu124" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true

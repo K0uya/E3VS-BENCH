@@ -1,0 +1,63 @@
+SearchModel:
+  type: "qwen"
+  model: "Qwen/Qwen3-VL-8B-Thinking"
+  # vLLM Configuration
+  use_vllm: false  # Enable vLLM for faster inference
+  tensor_parallel_size: 1  # Number of GPUs (1 for single GPU, 2+ for multi-GPU)
+  gpu_memory_utilization: 0.85  # Use 90% of GPU memory
+  include_translation_info: true   # Include translation info
+  include_rotation_info: false     # Do not include rotation info
+  use_cot: false
+  uses_think_tags: true
+  temperature: 0.0
+  max_output_tokens: 512
+  thinking_budget: 0
+  # thinking_process: ["SceneUnderstanding", "TargetIdentification", "CommonsenseReasoning", "SpatialPlanning", "PerceptualForecasting"]
+  num_past_observations: 0 # Set to 0 or 1 for single frame. this will just use current observation.
+  num_past_actions: 3
+  num_past_reasoning: 0
+  action_chunk: 0
+  action_chunk_decay: 0
+  action_coordinate: "camera" # "camera" or "world"
+  random_action: false # Set to true to take random actions instead of model-based actions.
+  project_id: "YOUR_GCP_PROJECT_ID"
+  location: "asia-northeast1"
+  available_actions: ["move_forward", "move_backward", "move_up", "move_down", "move_left", "move_right", "turn_left", "turn_right", "look_up", "look_down", "stop"]
+  action_setting: "restrict_collision"  # "easy_centroid", "easy_any_point", "default", "restrict_collision"
+  mention_step0_target_centered: true
+  verbose: true
+
+VQAModel:
+  type: "gpt"
+  model: "gpt-5.1"
+  allow_cannot_answer: false
+  reasoning_effort: "medium" # Options: "none", "low", "medium", "high". Default is "medium".
+
+Environment:
+  type: "discrete_env"
+  image_width: 512
+  image_height: 512 # should be same as width for square images
+  action_step_size: 0.25  # in meters
+  rotation_step_size: 30.0  # in degrees
+  fov_degree: 90.0
+  max_steps: 25
+
+  episodes_file:
+    "dataset/episode_info_test.jsonl"
+  instance_ply:
+    "/opt/processed/data/ScanNetPP/instance_ply/{scene_id}_instance.ply"
+  gs_path:
+    "/opt/data/3DGS/scannetpp_v2_mcmc_1.5M_3dgs/{scene_id}/ckpts/point_cloud_30000.ply"
+
+  output_dir:
+    "/workspace/e3vs-bench/results/{timestamp}_{model}_{action_coordinate}_{resolution}_single_frame"
+  # Overwrite mode: Controls how to handle existing result files
+  # Options:
+  #   "error": Fail if any result files already exist (safe mode, prevents accidental overwrites)
+  #   "skip": Skip episodes that have already been evaluated (resume interrupted evaluation)
+  #   "overwrite": Re-evaluate all episodes, overwriting existing results (default)
+  overwrite: "error"
+  
+  # Collision Detection Settings
+  enable_collision_check: true  # Set to true to enable collision detection
+  collision_mesh_path: "/opt/raw/data/ScanNetPP/data/data/{scene_id}/scans/mesh_aligned_0.05.ply"  # Path to collision mesh with {scene_id} placeholder
